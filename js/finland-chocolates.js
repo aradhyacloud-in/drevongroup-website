@@ -1,135 +1,62 @@
 document.addEventListener("DOMContentLoaded", () => {
-    
-    // --- 1. SCROLL REVEAL ANIMATIONS ---
-    const revealElements = document.querySelectorAll(".reveal");
-    const revealOptions = { threshold: 0.1, rootMargin: "0px 0px -50px 0px" };
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => document.querySelectorAll(s);
 
-    const revealOnScroll = new IntersectionObserver((entries, observer) => {
-        entries.forEach(entry => {
-            if (entry.isIntersecting) {
-                entry.target.classList.add("active");
-                observer.unobserve(entry.target);
-            }
-        });
-    }, revealOptions);
-
-    revealElements.forEach(el => revealOnScroll.observe(el));
-
-    // --- CHOCOLATE GALLERY SLIDER LOGIC ---
-    const track = document.querySelector('.slider-track');
-    const nextButton = document.querySelector('.next-btn');
-    const prevButton = document.querySelector('.prev-btn');
-    
-    // Only execute if the slider actually exists on the page
-    if (track && nextButton && prevButton) {
-        const slides = Array.from(track.children);
-        let currentIndex = 0;
-
-        const updateSliderPosition = (index) => {
-            // Move the track sideways based on the index (0%, 100%, 200%, etc.)
-            track.style.transform = `translateX(-${index * 100}%)`;
-        };
-
-        nextButton.addEventListener('click', () => {
-            if (currentIndex === slides.length - 1) {
-                currentIndex = 0; // Loop back to start
-            } else {
-                currentIndex++; // Move to next
-            }
-            updateSliderPosition(currentIndex);
-        });
-
-        prevButton.addEventListener('click', () => {
-            if (currentIndex === 0) {
-                currentIndex = slides.length - 1; // Loop to end
-            } else {
-                currentIndex--; // Move to previous
-            }
-            updateSliderPosition(currentIndex);
-        });
-    }
-    // --- END GALLERY SLIDER LOGIC ---
-
-    // --- 2. PREMIUM ZOOM MODAL LOGIC ---
-    const modal = document.getElementById("premiumZoomModal");
-    const modalBody = document.getElementById("zoomModalBody");
-    const closeModalBtn = document.querySelector(".close-modal");
-    const modalOverlay = document.querySelector(".zoom-modal-overlay");
-    const zoomCards = document.querySelectorAll(".zoom-card");
-
-// Global function to trigger the zoom from the button or card
-    const populateModal = (cardElement) => {
-        const innerHTML = cardElement.innerHTML;
-        
-        // 1. Get computed style
-        const style = window.getComputedStyle(cardElement);
-        const backgroundImage = style.backgroundImage;
-
-        // 2. Extract the actual URL using Regex
-        // This will find the path inside url("...") even if a gradient is present
-        let bgUrl = '';
-        const match = backgroundImage.match(/url\(['"]?([^'"]+)['"]?\)/);
-        if (match) {
-            bgUrl = match[1];
+  // Reveal on scroll (content stays visible if JavaScript is off)
+  if ("IntersectionObserver" in window) {
+    document.documentElement.classList.add("js");
+    const seen = new IntersectionObserver((entries) => {
+      entries.forEach((e) => {
+        if (e.isIntersecting) {
+          e.target.classList.add("in");
+          seen.unobserve(e.target);
         }
+      });
+    }, { threshold: 0.12 });
+    $$(".rise").forEach((el) => seen.observe(el));
+  }
 
-        // 3. Clean content (remove the button)
-        const tempDiv = document.createElement('div');
-        tempDiv.innerHTML = innerHTML;
-        const btn = tempDiv.querySelector('.product-btn');
-        if(btn) btn.remove();
+  // Scroll progress bar
+  addEventListener("scroll", () => {
+    const max = document.documentElement.scrollHeight - innerHeight;
+    $(".progress").style.transform = `scaleX(${max > 0 ? scrollY / max : 0})`;
+  }, { passive: true });
 
-        // 4. Inject into modal
-        // We set the background-image directly using the extracted bgUrl
-        modalBody.innerHTML = `
-            <div class="modal-injected-bg" style="background-image: url('${bgUrl}'); background-size: cover; background-position: center;"></div>
-            <div style="position: relative; z-index: 1;">
-                ${tempDiv.innerHTML}
-            </div>
-        `;
+  // Mobile menu
+  const burger = $(".burger");
+  const menu = $(".menu");
+  const setMenu = (open) => {
+    menu.classList.toggle("open", open);
+    burger.setAttribute("aria-expanded", open);
+  };
+  burger.addEventListener("click", () => setMenu(!menu.classList.contains("open")));
+  menu.addEventListener("click", (e) => e.target.closest("a") && setMenu(false));
 
-        modal.classList.add("active");
-        document.body.style.overflow = "hidden";
-    };
+  // Gallery arrows
+  const strip = $(".strip");
+  $$(".arrows button").forEach((b) => b.addEventListener("click", () => {
+    const step = strip.querySelector("img").offsetWidth + 22;
+    strip.scrollBy({ left: step * Number(b.dataset.dir), behavior: "smooth" });
+  }));
 
-    // Global accessibility for your onclick buttons
-    window.openZoomModal = (cardElement) => {
-        populateModal(cardElement);
-    };
+  // Collection popup
+  const modal = $(".modal");
+  $$(".card").forEach((card) => card.addEventListener("click", () => {
+    const title = card.querySelector("span").textContent;
+    modal.querySelector("img").src = card.dataset.img;
+    modal.querySelector("img").alt = title;
+    modal.querySelector("h3").textContent = title;
+    modal.querySelector("p").textContent = card.dataset.text;
+    modal.showModal();
+  }));
+  $(".close").addEventListener("click", () => modal.close());
+  modal.addEventListener("click", (e) => e.target === modal && modal.close());
 
-    // Click listener for the card
-    zoomCards.forEach(card => {
-        card.addEventListener("click", function(e) {
-            if (e.target.closest('.product-btn')) return;
-            populateModal(this);
-        });
-    });
-    
-    // Global function for onclick="openZoomModal(this.closest('.product-card'))"
-    window.openZoomModal = (cardElement) => {
-        populateModal(cardElement);
-    };
+  // Video loads only when pressed
+  const video = $(".video");
+  video.addEventListener("click", () => {
+    video.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/aafO6zynkIg?list=PL5l1GLT1a-S-fdvAaFdd0ONPwhwEiOtFz&autoplay=1" title="Dammenberg video" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
+  }, { once: true });
 
-    // Click listener for the card itself
-    zoomCards.forEach(card => {
-        card.addEventListener("click", function(e) {
-            if (e.target.closest('.product-btn')) return;
-            populateModal(this);
-        });
-    });
-
-    // --- 3. CLOSE MODAL LOGIC ---
-    const closeModal = () => {
-        modal.classList.remove("active");
-        document.body.style.overflow = "auto";
-        setTimeout(() => { modalBody.innerHTML = ''; }, 400);
-    };
-
-    closeModalBtn.addEventListener("click", closeModal);
-    modalOverlay.addEventListener("click", closeModal);
-    document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape" && modal.classList.contains("active")) {
-            closeModal();
-        }
-    });
+  $("#year").textContent = new Date().getFullYear();
 });
